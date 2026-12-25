@@ -1,0 +1,41 @@
+name: Fetch GenRank.com data
+
+on:
+  workflow_dispatch:
+    inputs:
+      paths:
+        description: "API paths, one per line or separated by spaces (example: /runs?language=ko)"
+        required: true
+        default: "/runs?language=ko /models?language=ko /regions?language=ko /categories?language=ko"
+      out:
+        description: "Folder under data/raw"
+        required: true
+        default: "probe"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fetch
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch
+        env:
+          GENRANK_API_KEY: ${{ secrets.GENRANK_API_KEY }}
+          RAW_PATHS: ${{ inputs.paths }}
+          OUT: ${{ inputs.out }}
+        run: |
+          export PATHS="$(printf '%s' "$RAW_PATHS" | tr ' ' '\n')"
+          python3 tools/fetch.py
+      - name: Commit
+        run: |
+          git config user.name "Bugeon Park"
+          git config user.email "bugeon.pk@gmail.com"
+          git add data/raw
+          git diff --cached --quiet || git commit -m "Data: fetch ${{ github.run_number }}"
+          git push
